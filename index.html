@@ -1,129 +1,226 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#0f172a" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>График 5 бригад (v5.6)</title>
-  <link rel="stylesheet" href="style.css?v=5.6" />
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#f4f6f8" id="metaTheme">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>График смен — 5 бригад</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="stylesheet" href="style.css?v=5.6">
 </head>
 <body>
-  <div id="splash-screen" class="splash-screen" aria-hidden="true">
-    <div class="splash-card">
-      <div class="splash-badge">Grafic-test • v5.6</div>
-      <div class="splash-title">График 5 бригад</div>
-      <div class="splash-sub">Непрерывный цикл • Загрузка данных...</div>
+<div class="wrap">
+  <header class="hdr">
+    <h1>График смен</h1>
+    <div class="hdr-acts">
+      <button type="button" class="pill-btn" id="myBBtn">Моя: Бр. 2 ▾</button>
+      <button type="button" class="pill-btn" id="installBtn">Установить</button>
+      <button type="button" class="pill-btn icon-only" id="themeBtn" aria-label="Сменить тему">☾</button>
+      <button type="button" class="pill-btn" id="todayBtn">Сегодня</button>
     </div>
-  </div>
+  </header>
 
-  <div class="app-shell">
-    <header class="app-header">
-      <div class="header-top">
-        <div class="title-wrap">
-          <h1 class="app-title">График смен</h1>
-          <span class="version-pill">v5.6</span>
-        </div>
-        <button id="install-btn" class="install-btn" type="button" title="Установить приложение">
-          <span class="install-icon">⬇</span>
-          <span>Установить</span>
+  <nav class="tabs" id="bTabs" aria-label="Выбор бригады">
+    <button type="button" class="tab" data-b="1">Бр. 1</button>
+    <button type="button" class="tab active" data-b="2">Бр. 2</button>
+    <button type="button" class="tab" data-b="3">Бр. 3</button>
+    <button type="button" class="tab" data-b="4">Бр. 4</button>
+    <button type="button" class="tab" data-b="5">Бр. 5</button>
+    <button type="button" class="tab" data-b="all">Все</button>
+  </nav>
+
+  <section class="card cal-card">
+    <div class="nav">
+      <button type="button" class="nav-arr" id="prevM" aria-label="Предыдущий месяц">←</button>
+      <div class="nav-mid" id="monthPickBtn">
+        <div class="nav-title" id="monthTitle">Декабрь 2026 ▾</div>
+        <div class="nav-sub">нажмите для выбора или свайпайте</div>
+      </div>
+      <button type="button" class="nav-arr" id="nextM" aria-label="Следующий месяц">→</button>
+    </div>
+
+    <div class="dow">
+      <div>Пн</div><div>Вт</div><div>Ср</div><div>Чт</div><div>Пт</div><div class="wknd">Сб</div><div class="wknd">Вс</div>
+    </div>
+
+    <div class="cal-stage" id="calStage">
+      <div class="grid" id="calGrid"></div>
+    </div>
+    <div class="vac-bar" id="vacBar" hidden></div>
+  </section>
+
+  <section class="card">
+    <div class="sec-hdr">
+      <h2 id="statsTitle">Итоги за месяц</h2>
+      <span class="norm-badge" id="normBadge">Норма: 152 ч (0 ч)</span>
+    </div>
+    <div class="stats-grid">
+      <div class="stat-box">
+        <div class="stat-val" id="stShifts">0</div>
+        <div class="stat-lbl">Смен</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-val" id="stHours">0 ч</div>
+        <div class="stat-lbl">Всего часов</div>
+      </div>
+      <div class="stat-box dark">
+        <div class="stat-val" id="stNight">0 ч</div>
+        <div class="stat-lbl">Ночных</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-val" id="stOff">0</div>
+        <div class="stat-lbl">Вых/Отп/Бол</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card" id="swapCard" hidden>
+    <div class="sec-hdr">
+      <h2>Подбор подмены</h2>
+      <span class="norm-badge">≥ 16 ч отдыха</span>
+    </div>
+    <div class="swap-list" id="swapList"></div>
+  </section>
+
+  <section class="card" id="markCard">
+    <div class="sec-hdr">
+      <h2 id="markTitle">Отметка на выбранный день</h2>
+    </div>
+
+    <div class="pair-banner" id="pairBanner" hidden>
+      <span id="pairText">Связанная подмена</span>
+      <button type="button" class="mini-btn danger" id="unpairBtn">Отменить пару</button>
+    </div>
+
+    <div class="act-row">
+      <button type="button" class="act-btn" data-act="vac">Отпуск</button>
+      <button type="button" class="act-btn" data-act="sick">Больничн.</button>
+      <button type="button" class="act-btn" data-act="swap">Подмена</button>
+      <button type="button" class="act-btn" data-act="part">Увольн.</button>
+      <button type="button" class="act-btn" data-act="range">Период</button>
+    </div>
+
+    <div class="sub-panel" id="partPanel" hidden>
+      <div class="sub-lbl">Фактически отработано часов в эту смену:</div>
+      <div class="part-manual">
+        <input type="number" class="num-inp" id="partInput" inputmode="decimal" min="0" max="8" step="0.5" placeholder="Например: 4" aria-label="Фактически отработано часов">
+        <button type="button" class="mini-btn primary" id="partApplyBtn">Сохранить</button>
+      </div>
+    </div>
+
+    <div class="sub-panel range-card" id="rangePanel" hidden>
+      <div class="range-head">
+        <span class="range-badge" id="rangeBadge">Шаг 1: выберите конец периода</span>
+        <button type="button" class="mini-btn ghost" id="rangeCancelBtn">Отмена</button>
+      </div>
+      <div class="sub-lbl" id="rangeHint">Нажмите на конечную дату в календаре, затем выберите «Отпуск» или «Больничн.»</div>
+    </div>
+
+    <div class="sub-panel" id="swapPickPanel" hidden>
+      <div class="sub-lbl">Выберите смену для ручной подмены:</div>
+      <div class="swap-types">
+        <button type="button" class="chip-btn" data-sw="day">08–16 День</button>
+        <button type="button" class="chip-btn" data-sw="eve">16–24 Вечер</button>
+        <button type="button" class="chip-btn" data-sw="night">00–08 Ночь</button>
+        <button type="button" class="chip-btn" data-sw="off">Выходной</button>
+      </div>
+      <div class="rest-warn" id="restWarn" hidden>Внимание: отдых между сменами меньше 16 часов!</div>
+    </div>
+
+    <div class="note-row">
+      <input type="text" class="note-inp" id="noteInp" placeholder="Заметка к дню..." maxlength="80">
+      <button type="button" class="reset-btn" id="clearDayBtn">Сброс</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="sec-hdr">
+      <h2 id="rosterTitle">Штатная расстановка</h2>
+    </div>
+    <div class="roster-list" id="rosterList"></div>
+  </section>
+</div>
+
+<div class="modal-bg" id="ymModal" hidden>
+  <div class="modal">
+    <div class="ym-hdr">
+      <button type="button" class="nav-arr" id="ymPrevY">←</button>
+      <strong id="ymYear">2026</strong>
+      <button type="button" class="nav-arr" id="ymNextY">→</button>
+    </div>
+    <div class="ym-grid" id="ymGrid"></div>
+    <button type="button" class="modal-close" id="ymClose">Закрыть</button>
+  </div>
+</div>
+
+<div class="modal-bg" id="mbModal" hidden>
+  <div class="modal">
+    <h3 id="mbTitle">Выберите вашу бригаду</h3>
+    <p class="modal-desc">К ней привязываются ваши отпуска, подмены и увольнительные. При переводе в другую бригаду все отметки переедут автоматически.</p>
+    <div class="mb-grid" id="mbGrid">
+      <button type="button" class="mb-opt" data-mb="1">Бригада 1</button>
+      <button type="button" class="mb-opt" data-mb="2">Бригада 2</button>
+      <button type="button" class="mb-opt" data-mb="3">Бригада 3</button>
+      <button type="button" class="mb-opt" data-mb="4">Бригада 4</button>
+      <button type="button" class="mb-opt" data-mb="5">Бригада 5</button>
+    </div>
+
+    <div class="pal-sec">
+      <div class="pal-lbl">Цветовая палитра (День / Вечер / Ночь)</div>
+      <div class="pal-row" id="palRow" role="radiogroup" aria-label="Выбор цветовой палитры">
+        <button type="button" class="pal-opt active" data-pal="default" aria-label="Заводская палитра">
+          <span class="pal-dot" style="--c1:#22a06b;--c2:#f59e0b;--c3:#1e293b"></span>
+          <span class="pal-name">Заводская</span>
+        </button>
+        <button type="button" class="pal-opt" data-pal="ocean" aria-label="Палитра Океан">
+          <span class="pal-dot" style="--c1:#0284c7;--c2:#d97706;--c3:#1e1b4b"></span>
+          <span class="pal-name">Океан</span>
+        </button>
+        <button type="button" class="pal-opt" data-pal="sage" aria-label="Палитра Шалфей и Коралл">
+          <span class="pal-dot" style="--c1:#4d7c6f;--c2:#e15b64;--c3:#2e1f33"></span>
+          <span class="pal-name">Шалфей</span>
+        </button>
+        <button type="button" class="pal-opt" data-pal="contrast" aria-label="Палитра Контрастная классика">
+          <span class="pal-dot" style="--c1:#059669;--c2:#ea580c;--c3:#111827"></span>
+          <span class="pal-name">Контраст</span>
         </button>
       </div>
-
-      <div class="toolbar">
-        <div class="month-nav">
-          <button id="prev-month-btn" class="icon-btn" type="button" aria-label="Предыдущий месяц">‹</button>
-          <div id="current-month-label" class="month-label">Январь 2027</div>
-          <button id="next-month-btn" class="icon-btn" type="button" aria-label="Следующий месяц">›</button>
-          <button id="today-btn" class="today-btn" type="button">Сегодня</button>
-        </div>
-
-        <div class="view-switch" role="tablist" aria-label="Режим отображения">
-          <button id="tab-brigade" class="tab-btn active" type="button" data-view="brigade">Бригада</button>
-          <button id="tab-all" class="tab-btn" type="button" data-view="all">Все</button>
-        </div>
-      </div>
-
-      <div id="brigade-selector" class="brigade-bar" aria-label="Выбор бригады">
-        <button class="brigade-pill active" type="button" data-brigade="1">Бр. 1</button>
-        <button class="brigade-pill" type="button" data-brigade="2">Бр. 2</button>
-        <button class="brigade-pill" type="button" data-brigade="3">Бр. 3</button>
-        <button class="brigade-pill" type="button" data-brigade="4">Бр. 4</button>
-        <button class="brigade-pill" type="button" data-brigade="5">Бр. 5</button>
-      </div>
-    </header>
-
-    <main class="main-content">
-      <section id="brigade-view" class="view-panel">
-        <div id="month-stats" class="stats-grid"></div>
-        <div class="weekdays-row">
-          <div>Пн</div>
-          <div>Вт</div>
-          <div>Ср</div>
-          <div>Чт</div>
-          <div>Пт</div>
-          <div class="weekend">Сб</div>
-          <div class="weekend">Вс</div>
-        </div>
-        <div id="calendar-grid" class="calendar-grid"></div>
-      </section>
-
-      <section id="all-view" class="view-panel hidden">
-        <div class="all-legend">
-          <span class="legend-item"><i class="dot dot-n"></i>Н — Ночь (00:00–08:00)</span>
-          <span class="legend-item"><i class="dot dot-d"></i>Д — День (08:00–16:00)</span>
-          <span class="legend-item"><i class="dot dot-v"></i>В — Вечер (16:00–00:00)</span>
-        </div>
-        <div class="all-table-wrap">
-          <table class="all-table">
-            <thead>
-              <tr>
-                <th class="col-date">Дата</th>
-                <th class="col-shift">Н (00)</th>
-                <th class="col-shift">Д (08)</th>
-                <th class="col-shift">В (16)</th>
-                <th class="col-off">Вых</th>
-              </tr>
-            </thead>
-            <tbody id="all-table-body"></tbody>
-          </table>
-        </div>
-      </section>
-    </main>
-  </div>
-
-  <div id="day-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modal-date-title">
-    <div class="modal-backdrop" id="modal-backdrop"></div>
-    <div class="modal-card">
-      <div class="modal-header">
-        <div>
-          <div id="modal-date-title" class="modal-title">1 января 2027</div>
-          <div id="modal-date-sub" class="modal-subtitle">Пятница</div>
-        </div>
-        <button id="modal-close-btn" class="icon-btn" type="button" aria-label="Закрыть">✕</button>
-      </div>
-      <div id="modal-body" class="modal-body"></div>
     </div>
+
+    <button type="button" class="modal-close" id="mbClose">Закрыть</button>
   </div>
+</div>
 
-  <div id="install-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="install-modal-title">
-    <div class="modal-backdrop" id="install-modal-backdrop"></div>
-    <div class="modal-card">
-      <div class="modal-header">
-        <div>
-          <div id="install-modal-title" class="modal-title">Установка приложения</div>
-          <div class="modal-subtitle">Grafic-test v5.6</div>
-        </div>
-        <button id="install-modal-close" class="icon-btn" type="button" aria-label="Закрыть">✕</button>
-      </div>
-      <div id="install-modal-body" class="modal-body"></div>
-    </div>
+<div class="modal-bg" id="instModal" hidden>
+  <div class="modal">
+    <h3>Установка приложения</h3>
+    <p class="modal-desc" id="instDesc">Чтобы добавить «График смен» на главный экран и пользоваться им офлайн как обычным приложением:</p>
+    <ul class="wn-list" id="instSteps">
+      <li><strong>Android (Chrome / Яндекс / Edge):</strong> откройте меню браузера (⋮) и нажмите «Установить приложение» или «Добавить на гл. экран».</li>
+      <li><strong>iPhone / iPad (Safari):</strong> нажмите кнопку «Поделиться» (квадрат со стрелкой вверх) внизу экрана и выберите «На экран „Домой“».</li>
+      <li><strong>Если открыто внутри Telegram / Viber:</strong> нажмите «⋮» и выберите «Открыть в браузере».</li>
+    </ul>
+    <button type="button" class="modal-close primary" id="instClose">Понятно</button>
   </div>
+</div>
 
-  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+<div class="modal-bg" id="wnModal" hidden>
+  <div class="modal">
+    <h3>Что нового в версии 5.6</h3>
+    <ul class="wn-list">
+      <li>Хронологический порядок смен во вкладке «Все»: Ночь (00–08) → День (08–16) → Вечер (16–24)</li>
+      <li>Аккуратные отступы во вкладке «Все» — плашки не сдвигаются и не обрезаются рамкой выбора</li>
+      <li>Кнопка «Установить» всегда доступна в браузере с подсказкой для iPhone и встроенных браузеров</li>
+    </ul>
+    <button type="button" class="modal-close primary" id="wnClose">Понятно</button>
+  </div>
+</div>
 
-  <script src="core.js?v=5.6"></script>
-  <script src="app.js?v=5.6"></script>
+<script src="core.js?v=5.6"></script>
+<script src="app.js?v=5.6"></script>
 </body>
 </html>

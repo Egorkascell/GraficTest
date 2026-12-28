@@ -1,0 +1,26 @@
+{
+  "name": "График смен — 5 бригад",
+  "short_name": "График смен",
+  "description": "Сменный график 5 бригад с расчётом 35-часовой нормы РБ, праздниками, подменами и заметками",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f4f6f8",
+  "theme_color": "#2d6a58",
+  "lang": "ru",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ]
+}
