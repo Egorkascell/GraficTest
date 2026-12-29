@@ -10,7 +10,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon.svg">
-<link rel="stylesheet" href="style.css?v=6.1">
+<link rel="stylesheet" href="style.css?v=6.2">
 </head>
 <body>
 <div class="wrap">
@@ -96,15 +96,12 @@
       <button type="button" class="mini-btn danger" id="unpairBtn">Отменить пару</button>
     </div>
 
-    <div class="rest-warn banner-warn" id="transferRestWarn" hidden></div>
-
     <div class="act-row">
       <button type="button" class="act-btn" data-act="vac">Отпуск</button>
       <button type="button" class="act-btn" data-act="sick">Больничн.</button>
       <button type="button" class="act-btn" data-act="swap">Подмена</button>
       <button type="button" class="act-btn" data-act="part">Увольн.</button>
       <button type="button" class="act-btn" data-act="range">Период</button>
-      <button type="button" class="act-btn" data-act="transfer" id="transferActBtn">Перевод</button>
     </div>
 
     <div class="sub-panel" id="partPanel" hidden>
@@ -132,27 +129,6 @@
         <button type="button" class="chip-btn" data-sw="off">Выходной</button>
       </div>
       <div class="rest-warn" id="restWarn" hidden>Внимание: отдых между сменами меньше 16 часов!</div>
-    </div>
-
-    <div class="sub-panel tr-card" id="transferPanel" hidden>
-      <div class="tr-flow" id="transferFlow">
-        <span class="tr-from" id="trFromBadge">Бр. 2</span>
-        <span class="tr-arrow">→</span>
-        <span class="tr-to" id="trToBadge">выберите бригаду</span>
-        <span class="tr-date-tag" id="trDateBadge">с 29.12</span>
-      </div>
-      <div class="tr-grid" id="transferGrid">
-        <button type="button" class="chip-btn" data-tb="1">Бр. 1</button>
-        <button type="button" class="chip-btn" data-tb="2">Бр. 2</button>
-        <button type="button" class="chip-btn" data-tb="3">Бр. 3</button>
-        <button type="button" class="chip-btn" data-tb="4">Бр. 4</button>
-        <button type="button" class="chip-btn" data-tb="5">Бр. 5</button>
-      </div>
-      <button type="button" class="mini-btn danger full-w" id="cancelTransferBtn" hidden>Отменить перевод с этой даты</button>
-      <div class="tr-history" id="trHistoryBox" hidden>
-        <div class="tr-hist-lbl">Все запланированные переводы:</div>
-        <div class="tr-hist-list" id="trHistoryList"></div>
-      </div>
     </div>
 
     <div class="note-row">
@@ -183,8 +159,8 @@
 
 <div class="modal-bg" id="mbModal" hidden>
   <div class="modal modal-scroll">
-    <h3 id="mbTitle">Настройки и бригада</h3>
-    <p class="modal-desc">Базовая бригада применяется по умолчанию. Для перехода в другую бригаду с конкретной даты используйте кнопку «Перевод» в календаре.</p>
+    <h3 id="mbTitle">Выберите вашу бригаду</h3>
+    <p class="modal-desc">К ней привязываются ваши отпуска, подмены и увольнительные. При переводе в другую бригаду все отметки переедут автоматически.</p>
     <div class="mb-grid" id="mbGrid">
       <button type="button" class="mb-opt" data-mb="1">Бригада 1</button>
       <button type="button" class="mb-opt" data-mb="2">Бригада 2</button>
@@ -224,6 +200,24 @@
           <span class="pal-dot" style="--c1:#94a3b8;--c2:#475569;--c3:#0f172a"></span>
           <span class="pal-name">Монохром</span>
         </button>
+        <button type="button" class="pal-opt" data-pal="custom" aria-label="Своя палитра (Конструктор)">
+          <span class="pal-dot custom-dot" id="customDot" style="--c1:#3b82f6;--c2:#ec4899;--c3:#1e293b"></span>
+          <span class="pal-name">Своя</span>
+        </button>
+      </div>
+
+      <div class="custom-box" id="customBox" hidden>
+        <div class="custom-grid">
+          <label class="c-pick"><span>Фон экрана</span><input type="color" data-ck="bg" value="#f4f6f8"></label>
+          <label class="c-pick"><span>Карточки</span><input type="color" data-ck="card" value="#ffffff"></label>
+          <label class="c-pick"><span>Акцент и вкладки</span><input type="color" data-ck="accent" value="#2d6a58"></label>
+          <label class="c-pick"><span>Сегодня / рамка</span><input type="color" data-ck="today" value="#0ea5e9"></label>
+          <label class="c-pick"><span>День (08–16)</span><input type="color" data-ck="day" value="#e6f5ee"></label>
+          <label class="c-pick"><span>Вечер (16–24)</span><input type="color" data-ck="eve" value="#ffedd5"></label>
+          <label class="c-pick"><span>Ночь (00–08)</span><input type="color" data-ck="night" value="#1e293b"></label>
+          <label class="c-pick"><span>Выходной</span><input type="color" data-ck="off" value="#f1f5f9"></label>
+        </div>
+        <button type="button" class="mini-btn ghost full-w" id="customResetBtn">Сбросить цвета конструктора</button>
       </div>
     </div>
 
@@ -246,18 +240,17 @@
 
 <div class="modal-bg" id="wnModal" hidden>
   <div class="modal">
-    <h3>Что нового в версии 6.1</h3>
+    <h3>Что нового в версии 6.2</h3>
     <ul class="wn-list">
-      <li>Мгновенный запуск при слабом или «висящем» интернете без задержек</li>
-      <li>Наглядный перевод между бригадами с любой даты, списком активных переводов и проверкой ≥ 16 часов отдыха</li>
-      <li>Три новые цветовые палитры: «Янтарь» (без синего спектра), «Неон» и «Монохром»</li>
-      <li>Динамическая подстройка системной полосы навигации Android под выбранную тему и палитру</li>
+      <li>Мгновенный запуск при плохом или «висящем» интернете без задержек и лишних перезагрузок</li>
+      <li>Три новые цветовые палитры («Янтарь» без синего спектра, «Неон» и «Монохром»)</li>
+      <li>8-я тема «Своя» (Конструктор) — свободная настройка цветов фона, карточек, акцентов и всех типов смен с автоподбором контрастного текста</li>
     </ul>
     <button type="button" class="modal-close primary" id="wnClose">Понятно</button>
   </div>
 </div>
 
-<script src="core.js?v=6.1"></script>
-<script src="app.js?v=6.1"></script>
+<script src="core.js?v=6.2"></script>
+<script src="app.js?v=6.2"></script>
 </body>
 </html>

@@ -1,21 +1,14 @@
-const CACHE_NAME = 'grafic-5b-v6.1';
+const CACHE_NAME = 'grafic-5b-v6.2';
 const NETWORK_TIMEOUT_MS = 2500;
 const ASSETS = [
   './',
   './index.html',
-  './style.css?v=6.1',
-  './core.js?v=6.1',
-  './app.js?v=6.1',
+  './style.css?v=6.2',
+  './core.js?v=6.2',
+  './app.js?v=6.2',
   './manifest.json',
   './icon.svg'
 ];
-
-function fetchWithTimeout(request, ms = NETWORK_TIMEOUT_MS) {
-  const controller = new AbortController();
-  const timerId = setTimeout(() => controller.abort(), ms);
-  return fetch(request, { signal: controller.signal })
-    .finally(() => clearTimeout(timerId));
-}
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
@@ -26,54 +19,62 @@ self.addEventListener('install', (event) => {
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys()
-      .then((keys) =>
-        Promise.all(
-          keys.map((key) => {
-            if (key !== CACHE_NAME) {
-              return caches.delete(key);
-            }
-          })
-        )
+    caches.keys().then((keys) =>
+      Promise.all(
+        keys.map((key) => {
+          if (key !== CACHE_NAME) {
+            return caches.delete(key);
+          }
+        })
       )
-      .then(() => self.clients.claim())
+    ).then(() => self.clients.claim())
   );
 });
+
+function fetchWithTimeout(request, timeoutMs) {
+  const controller = new AbortController();
+  const timerId = setTimeout(() => controller.abort(), timeoutMs);
+  return fetch(request, { signal: controller.signal })
+    .finally(() => clearTimeout(timerId));
+}
+
+function updateCacheInBackground(request, cacheKey) {
+  return fetchWithTimeout(request, NETWORK_TIMEOUT_MS)
+    .then((response) => {
+      if (response && response.status === 200 && response.type === 'basic') {
+        const copy = response.clone();
+        caches.open(CACHE_NAME).then((cache) => cache.put(cacheKey, copy));
+      }
+      return response;
+    })
+    .catch(() => null);
+}
 
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
 
-  const url = new URL(event.request.url);
-  if (url.origin !== self.location.origin) return;
-
-  const isNavigate = event.request.mode === 'navigate';
-  const cacheKey = isNavigate ? './index.html' : event.request;
-
-  event.respondWith(
-    caches.open(CACHE_NAME).then((cache) =>
-      cache.match(cacheKey, { ignoreSearch: isNavigate }).then((cached) => {
-        const networkPromise = fetchWithTimeout(event.request, NETWORK_TIMEOUT_MS)
-          .then((response) => {
-            if (response && response.status === 200 && (response.type === 'basic' || response.type === 'default')) {
-              cache.put(cacheKey, response.clone());
-            }
-            return response;
-          })
-          .catch(() => null);
-
+  if (event.request.mode === 'navigate') {
+    event.respondWith(
+      caches.match('./index.html').then((cached) => {
+        const bgFetch = updateCacheInBackground(event.request, './index.html');
         if (cached) {
-          event.waitUntil(networkPromise);
+          event.waitUntil(bgFetch);
           return cached;
         }
-
-        return networkPromise.then((netResponse) => {
-          if (netResponse) return netResponse;
-          if (isNavigate) {
-            return cache.match('./index.html');
-          }
-          return new Response('', { status: 504, statusText: 'Gateway Timeout' });
-        });
+        return bgFetch.then((res) => res || caches.match('./index.html'));
       })
-    )
+    );
+    return;
+  }
+
+  event.respondWith(
+    caches.match(event.request).then((cached) => {
+      const bgFetch = updateCacheInBackground(event.request, event.request);
+      if (cached) {
+        event.waitUntil(bgFetch);
+        return cached;
+      }
+      return bgFetch.then((res) => res || Response.error());
+    })
   );
 });
