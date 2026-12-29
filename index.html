@@ -10,7 +10,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon.svg">
-<link rel="stylesheet" href="style.css?v=6.0">
+<link rel="stylesheet" href="style.css?v=6.1">
 </head>
 <body>
 <div class="wrap">
@@ -134,8 +134,13 @@
       <div class="rest-warn" id="restWarn" hidden>Внимание: отдых между сменами меньше 16 часов!</div>
     </div>
 
-    <div class="sub-panel" id="transferPanel" hidden>
-      <div class="sub-lbl" id="transferPanelLbl">Перевести в бригаду с выбранной даты (бессрочно):</div>
+    <div class="sub-panel tr-card" id="transferPanel" hidden>
+      <div class="tr-flow" id="transferFlow">
+        <span class="tr-from" id="trFromBadge">Бр. 2</span>
+        <span class="tr-arrow">→</span>
+        <span class="tr-to" id="trToBadge">выберите бригаду</span>
+        <span class="tr-date-tag" id="trDateBadge">с 29.12</span>
+      </div>
       <div class="tr-grid" id="transferGrid">
         <button type="button" class="chip-btn" data-tb="1">Бр. 1</button>
         <button type="button" class="chip-btn" data-tb="2">Бр. 2</button>
@@ -144,6 +149,10 @@
         <button type="button" class="chip-btn" data-tb="5">Бр. 5</button>
       </div>
       <button type="button" class="mini-btn danger full-w" id="cancelTransferBtn" hidden>Отменить перевод с этой даты</button>
+      <div class="tr-history" id="trHistoryBox" hidden>
+        <div class="tr-hist-lbl">Все запланированные переводы:</div>
+        <div class="tr-hist-list" id="trHistoryList"></div>
+      </div>
     </div>
 
     <div class="note-row">
@@ -175,7 +184,7 @@
 <div class="modal-bg" id="mbModal" hidden>
   <div class="modal modal-scroll">
     <h3 id="mbTitle">Настройки и бригада</h3>
-    <p class="modal-desc">Базовая бригада применяется по умолчанию. Для перевода с конкретной даты используйте кнопку «Перевод» в календаре.</p>
+    <p class="modal-desc">Базовая бригада применяется по умолчанию. Для перехода в другую бригаду с конкретной даты используйте кнопку «Перевод» в календаре.</p>
     <div class="mb-grid" id="mbGrid">
       <button type="button" class="mb-opt" data-mb="1">Бригада 1</button>
       <button type="button" class="mb-opt" data-mb="2">Бригада 2</button>
@@ -218,16 +227,6 @@
       </div>
     </div>
 
-    <div class="pal-sec">
-      <div class="pal-lbl">Резервная копия данных (JSON)</div>
-      <div class="backup-row">
-        <button type="button" class="mini-btn primary" id="exportJsonBtn">Скачать копию</button>
-        <button type="button" class="mini-btn ghost" id="importJsonBtn">Восстановить из файла</button>
-        <input type="file" id="importJsonInput" accept=".json,application/json" hidden>
-      </div>
-      <div class="backup-msg" id="backupMsg" hidden></div>
-    </div>
-
     <button type="button" class="modal-close" id="mbClose">Закрыть</button>
   </div>
 </div>
@@ -247,18 +246,18 @@
 
 <div class="modal-bg" id="wnModal" hidden>
   <div class="modal">
-    <h3>Что нового в версии 6.0</h3>
+    <h3>Что нового в версии 6.1</h3>
     <ul class="wn-list">
       <li>Мгновенный запуск при слабом или «висящем» интернете без задержек</li>
-      <li>Переводы между бригадами с любой даты с индикатором в календаре и проверкой ≥ 16 часов отдыха на стыке</li>
-      <li>Три новые цветовые палитры для дня и ночи: «Янтарь» (без синего спектра), «Неон» и «Монохром»</li>
-      <li>Резервное копирование и восстановление всех настроек, переводов и отметок через JSON-файл</li>
+      <li>Наглядный перевод между бригадами с любой даты, списком активных переводов и проверкой ≥ 16 часов отдыха</li>
+      <li>Три новые цветовые палитры: «Янтарь» (без синего спектра), «Неон» и «Монохром»</li>
+      <li>Динамическая подстройка системной полосы навигации Android под выбранную тему и палитру</li>
     </ul>
     <button type="button" class="modal-close primary" id="wnClose">Понятно</button>
   </div>
 </div>
 
-<script src="core.js?v=6.0"></script>
-<script src="app.js?v=6.0"></script>
+<script src="core.js?v=6.1"></script>
+<script src="app.js?v=6.1"></script>
 </body>
 </html>

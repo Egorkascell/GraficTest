@@ -1,11 +1,11 @@
-const CACHE_NAME = 'grafic-5b-v6.0';
+const CACHE_NAME = 'grafic-5b-v6.1';
 const NETWORK_TIMEOUT_MS = 2500;
 const ASSETS = [
   './',
   './index.html',
-  './style.css?v=6.0',
-  './core.js?v=6.0',
-  './app.js?v=6.0',
+  './style.css?v=6.1',
+  './core.js?v=6.1',
+  './app.js?v=6.1',
   './manifest.json',
   './icon.svg'
 ];

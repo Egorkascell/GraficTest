@@ -1,7 +1,7 @@
 'use strict';
 
 (() => {
-  const APP_VER = '6.0';
+  const APP_VER = '6.1';
   const PALETTES = ['default', 'ocean', 'sage', 'contrast', 'amber', 'neon', 'mono'];
 
   const now = new Date();
@@ -43,10 +43,14 @@
     applyTheme(dark);
   }
 
-  function getMetaBgColor() {
-    const bg = getComputedStyle(document.body).getPropertyValue('--bg').trim();
-    if (bg) return bg;
-    return document.body.classList.contains('dark') ? '#0f1419' : '#f4f6f8';
+  function syncSystemBarsColor() {
+    const bg = getComputedStyle(document.body).getPropertyValue('--bg').trim() ||
+      (document.body.classList.contains('dark') ? '#0f1419' : '#f4f6f8');
+    const meta = $('metaTheme');
+    if (meta) {
+      meta.setAttribute('content', bg);
+    }
+    document.documentElement.style.backgroundColor = bg;
   }
 
   function applyTheme(dark) {
@@ -54,8 +58,7 @@
     const btn = $('themeBtn');
     if (btn) btn.textContent = dark ? '☀' : '☾';
     try { localStorage.setItem('sc_theme', dark ? 'dark' : 'light'); } catch (e) {}
-    const meta = $('metaTheme');
-    if (meta) meta.setAttribute('content', getMetaBgColor());
+    syncSystemBarsColor();
   }
 
   function applyPalette(pal, persist = true) {
@@ -74,8 +77,7 @@
     if (persist) {
       try { localStorage.setItem('sc_palette', chosen); } catch (e) {}
     }
-    const meta = $('metaTheme');
-    if (meta) meta.setAttribute('content', getMetaBgColor());
+    syncSystemBarsColor();
   }
 
   function initCarousel() {
@@ -535,6 +537,56 @@
     });
   }
 
+  function renderTransferHistory(selectedDs) {
+    const box = $('trHistoryBox');
+    const list = $('trHistoryList');
+    if (!box || !list) return;
+
+    if (!transfers.length) {
+      box.hidden = true;
+      return;
+    }
+
+    box.hidden = false;
+    list.innerHTML = '';
+
+    transfers.forEach((tr) => {
+      const parsed = parseDStr(tr.date);
+      if (!parsed) return;
+      const fromB = getPrevBrigadeBefore(parsed.y, parsed.m, parsed.d);
+      const item = document.createElement('div');
+      item.className = 'tr-hist-item' + (tr.date === selectedDs ? ' current' : '');
+
+      const goBtn = document.createElement('button');
+      goBtn.type = 'button';
+      goBtn.className = 'tr-hist-go';
+      goBtn.textContent = `с ${fmtShort(parsed.y, parsed.m, parsed.d)}.${parsed.y}: Бр. ${fromB} → Бр. ${tr.b}`;
+      goBtn.addEventListener('click', () => {
+        state.y = parsed.y;
+        state.m = parsed.m;
+        state.sel = { y: parsed.y, m: parsed.m, d: parsed.d };
+        state.viewB = tr.b;
+        renderAll();
+      });
+
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'tr-hist-del';
+      delBtn.textContent = 'Удалить';
+      delBtn.addEventListener('click', () => {
+        removeTransfer(parsed.y, parsed.m, parsed.d);
+        if (state.viewB !== 'all') {
+          state.viewB = getBrigadeAt(state.sel.y, state.sel.m, state.sel.d);
+        }
+        renderAll();
+      });
+
+      item.appendChild(goBtn);
+      item.appendChild(delBtn);
+      list.appendChild(item);
+    });
+  }
+
   function renderMarkPanel() {
     const card = $('markCard');
     const { y, m, d } = state.sel;
@@ -640,9 +692,16 @@
 
     if (!transferPanel.hidden) {
       const currentBefore = getPrevBrigadeBefore(y, m, d);
-      $('transferPanelLbl').textContent = trOnDay
-        ? `Действует перевод в Бр. ${trOnDay.b} с ${d} ${MONTHS_G[m]} (была Бр. ${currentBefore}):`
-        : `Перевести из Бр. ${currentBefore} в другую бригаду с ${d} ${MONTHS_G[m]}:`;
+      $('trFromBadge').textContent = `Бр. ${currentBefore}`;
+      const toBadge = $('trToBadge');
+      if (trOnDay) {
+        toBadge.textContent = `Бр. ${trOnDay.b}`;
+        toBadge.classList.add('set');
+      } else {
+        toBadge.textContent = 'выберите бригаду';
+        toBadge.classList.remove('set');
+      }
+      $('trDateBadge').textContent = `с ${fmtShort(y, m, d)}`;
 
       document.querySelectorAll('#transferGrid .chip-btn').forEach((chip) => {
         const tb = Number(chip.dataset.tb);
@@ -655,6 +714,8 @@
       if (trOnDay) {
         cancelTrBtn.textContent = `Отменить перевод (→ Бр. ${trOnDay.b})`;
       }
+
+      renderTransferHistory(ds);
     }
 
     const noteInp = $('noteInp');
@@ -779,18 +840,8 @@
   function openMbModal(isFirstRun) {
     $('mbTitle').textContent = isFirstRun ? 'Добро пожаловать! Выберите вашу бригаду' : 'Настройки и бригада';
     $('mbClose').hidden = Boolean(isFirstRun);
-    const msgEl = $('backupMsg');
-    if (msgEl) msgEl.hidden = true;
     renderTabs();
     $('mbModal').hidden = false;
-  }
-
-  function showBackupMsg(text, isError) {
-    const msgEl = $('backupMsg');
-    if (!msgEl) return;
-    msgEl.textContent = text;
-    msgEl.classList.toggle('err', Boolean(isError));
-    msgEl.hidden = false;
   }
 
   function isStandaloneMode() {
@@ -856,60 +907,6 @@
       btn.addEventListener('click', () => {
         applyPalette(btn.dataset.pal, true);
       });
-    });
-
-    $('exportJsonBtn').addEventListener('click', () => {
-      try {
-        const data = exportBackupData();
-        const jsonStr = JSON.stringify(data, null, 2);
-        const blob = new Blob([jsonStr], { type: 'application/json' });
-        const url = URL.createObjectURL(blob);
-        const t = new Date();
-        const fname = `grafic-5b-backup-${t.getFullYear()}-${pad2(t.getMonth() + 1)}-${pad2(t.getDate())}.json`;
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = fname;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 1500);
-        showBackupMsg('Резервная копия успешно сохранена в файл.', false);
-      } catch (err) {
-        showBackupMsg('Не удалось создать резервную копию.', true);
-      }
-    });
-
-    $('importJsonBtn').addEventListener('click', () => {
-      const inp = $('importJsonInput');
-      if (inp) {
-        inp.value = '';
-        inp.click();
-      }
-    });
-
-    $('importJsonInput').addEventListener('change', (e) => {
-      const file = e.target.files && e.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        try {
-          const parsed = JSON.parse(String(reader.result || ''));
-          const restored = importBackupData(parsed);
-          if (restored.theme) applyTheme(restored.theme === 'dark');
-          if (restored.palette) applyPalette(restored.palette, true);
-          state.viewB = getBrigadeAt(state.sel.y, state.sel.m, state.sel.d);
-          state.activePanel = null;
-          state.rangeStart = null;
-          renderAll();
-          showBackupMsg('Данные успешно восстановлены из файла.', false);
-        } catch (err) {
-          showBackupMsg(err && err.message ? err.message : 'Ошибка чтения JSON-файла.', true);
-        }
-      };
-      reader.onerror = () => {
-        showBackupMsg('Не удалось прочитать выбранный файл.', true);
-      };
-      reader.readAsText(file);
     });
 
     document.querySelectorAll('#bTabs .tab').forEach((btn) => {
