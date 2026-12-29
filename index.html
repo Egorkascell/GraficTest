@@ -10,7 +10,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon.svg">
-<link rel="stylesheet" href="style.css?v=5.6">
+<link rel="stylesheet" href="style.css?v=6.0">
 </head>
 <body>
 <div class="wrap">
@@ -96,12 +96,15 @@
       <button type="button" class="mini-btn danger" id="unpairBtn">Отменить пару</button>
     </div>
 
+    <div class="rest-warn banner-warn" id="transferRestWarn" hidden></div>
+
     <div class="act-row">
       <button type="button" class="act-btn" data-act="vac">Отпуск</button>
       <button type="button" class="act-btn" data-act="sick">Больничн.</button>
       <button type="button" class="act-btn" data-act="swap">Подмена</button>
       <button type="button" class="act-btn" data-act="part">Увольн.</button>
       <button type="button" class="act-btn" data-act="range">Период</button>
+      <button type="button" class="act-btn" data-act="transfer" id="transferActBtn">Перевод</button>
     </div>
 
     <div class="sub-panel" id="partPanel" hidden>
@@ -131,6 +134,18 @@
       <div class="rest-warn" id="restWarn" hidden>Внимание: отдых между сменами меньше 16 часов!</div>
     </div>
 
+    <div class="sub-panel" id="transferPanel" hidden>
+      <div class="sub-lbl" id="transferPanelLbl">Перевести в бригаду с выбранной даты (бессрочно):</div>
+      <div class="tr-grid" id="transferGrid">
+        <button type="button" class="chip-btn" data-tb="1">Бр. 1</button>
+        <button type="button" class="chip-btn" data-tb="2">Бр. 2</button>
+        <button type="button" class="chip-btn" data-tb="3">Бр. 3</button>
+        <button type="button" class="chip-btn" data-tb="4">Бр. 4</button>
+        <button type="button" class="chip-btn" data-tb="5">Бр. 5</button>
+      </div>
+      <button type="button" class="mini-btn danger full-w" id="cancelTransferBtn" hidden>Отменить перевод с этой даты</button>
+    </div>
+
     <div class="note-row">
       <input type="text" class="note-inp" id="noteInp" placeholder="Заметка к дню..." maxlength="80">
       <button type="button" class="reset-btn" id="clearDayBtn">Сброс</button>
@@ -158,9 +173,9 @@
 </div>
 
 <div class="modal-bg" id="mbModal" hidden>
-  <div class="modal">
-    <h3 id="mbTitle">Выберите вашу бригаду</h3>
-    <p class="modal-desc">К ней привязываются ваши отпуска, подмены и увольнительные. При переводе в другую бригаду все отметки переедут автоматически.</p>
+  <div class="modal modal-scroll">
+    <h3 id="mbTitle">Настройки и бригада</h3>
+    <p class="modal-desc">Базовая бригада применяется по умолчанию. Для перевода с конкретной даты используйте кнопку «Перевод» в календаре.</p>
     <div class="mb-grid" id="mbGrid">
       <button type="button" class="mb-opt" data-mb="1">Бригада 1</button>
       <button type="button" class="mb-opt" data-mb="2">Бригада 2</button>
@@ -180,15 +195,37 @@
           <span class="pal-dot" style="--c1:#0284c7;--c2:#d97706;--c3:#1e1b4b"></span>
           <span class="pal-name">Океан</span>
         </button>
-        <button type="button" class="pal-opt" data-pal="sage" aria-label="Палитра Шалфей и Коралл">
+        <button type="button" class="pal-opt" data-pal="sage" aria-label="Палитра Шалфей">
           <span class="pal-dot" style="--c1:#4d7c6f;--c2:#e15b64;--c3:#2e1f33"></span>
           <span class="pal-name">Шалфей</span>
         </button>
-        <button type="button" class="pal-opt" data-pal="contrast" aria-label="Палитра Контрастная классика">
+        <button type="button" class="pal-opt" data-pal="contrast" aria-label="Палитра Контраст">
           <span class="pal-dot" style="--c1:#059669;--c2:#ea580c;--c3:#111827"></span>
           <span class="pal-name">Контраст</span>
         </button>
+        <button type="button" class="pal-opt" data-pal="amber" aria-label="Палитра Янтарь без синего спектра">
+          <span class="pal-dot" style="--c1:#d97706;--c2:#c2410c;--c3:#3b1318"></span>
+          <span class="pal-name">Янтарь</span>
+        </button>
+        <button type="button" class="pal-opt" data-pal="neon" aria-label="Палитра Неон">
+          <span class="pal-dot" style="--c1:#00b894;--c2:#ff477e;--c3:#1b1464"></span>
+          <span class="pal-name">Неон</span>
+        </button>
+        <button type="button" class="pal-opt" data-pal="mono" aria-label="Палитра Монохром">
+          <span class="pal-dot" style="--c1:#94a3b8;--c2:#475569;--c3:#0f172a"></span>
+          <span class="pal-name">Монохром</span>
+        </button>
       </div>
+    </div>
+
+    <div class="pal-sec">
+      <div class="pal-lbl">Резервная копия данных (JSON)</div>
+      <div class="backup-row">
+        <button type="button" class="mini-btn primary" id="exportJsonBtn">Скачать копию</button>
+        <button type="button" class="mini-btn ghost" id="importJsonBtn">Восстановить из файла</button>
+        <input type="file" id="importJsonInput" accept=".json,application/json" hidden>
+      </div>
+      <div class="backup-msg" id="backupMsg" hidden></div>
     </div>
 
     <button type="button" class="modal-close" id="mbClose">Закрыть</button>
@@ -210,17 +247,18 @@
 
 <div class="modal-bg" id="wnModal" hidden>
   <div class="modal">
-    <h3>Что нового в версии 5.6</h3>
+    <h3>Что нового в версии 6.0</h3>
     <ul class="wn-list">
-      <li>Хронологический порядок смен во вкладке «Все»: Ночь (00–08) → День (08–16) → Вечер (16–24)</li>
-      <li>Аккуратные отступы во вкладке «Все» — плашки не сдвигаются и не обрезаются рамкой выбора</li>
-      <li>Кнопка «Установить» всегда доступна в браузере с подсказкой для iPhone и встроенных браузеров</li>
+      <li>Мгновенный запуск при слабом или «висящем» интернете без задержек</li>
+      <li>Переводы между бригадами с любой даты с индикатором в календаре и проверкой ≥ 16 часов отдыха на стыке</li>
+      <li>Три новые цветовые палитры для дня и ночи: «Янтарь» (без синего спектра), «Неон» и «Монохром»</li>
+      <li>Резервное копирование и восстановление всех настроек, переводов и отметок через JSON-файл</li>
     </ul>
     <button type="button" class="modal-close primary" id="wnClose">Понятно</button>
   </div>
 </div>
 
-<script src="core.js?v=5.6"></script>
-<script src="app.js?v=5.6"></script>
+<script src="core.js?v=6.0"></script>
+<script src="app.js?v=6.0"></script>
 </body>
 </html>

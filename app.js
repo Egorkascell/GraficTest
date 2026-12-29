@@ -1,12 +1,13 @@
 'use strict';
 
 (() => {
-  const APP_VER = '5.6';
-  const PALETTES = ['default', 'ocean', 'sage', 'contrast'];
+  const APP_VER = '6.0';
+  const PALETTES = ['default', 'ocean', 'sage', 'contrast', 'amber', 'neon', 'mono'];
 
   const now = new Date();
+  const initialActiveB = getBrigadeAt(now.getFullYear(), now.getMonth(), now.getDate());
   const state = {
-    viewB: myB,
+    viewB: initialActiveB,
     y: now.getFullYear(),
     m: now.getMonth(),
     sel: { y: now.getFullYear(), m: now.getMonth(), d: now.getDate() },
@@ -26,10 +27,6 @@
     return { y: dt.getFullYear(), m: dt.getMonth() };
   }
 
-  function isSameDate(a, b) {
-    return a && b && a.y === b.y && a.m === b.m && a.d === b.d;
-  }
-
   function initTheme() {
     let dark = false;
     let savedPal = 'default';
@@ -46,13 +43,19 @@
     applyTheme(dark);
   }
 
+  function getMetaBgColor() {
+    const bg = getComputedStyle(document.body).getPropertyValue('--bg').trim();
+    if (bg) return bg;
+    return document.body.classList.contains('dark') ? '#0f1419' : '#f4f6f8';
+  }
+
   function applyTheme(dark) {
     document.body.classList.toggle('dark', dark);
-    const meta = $('metaTheme');
-    if (meta) meta.setAttribute('content', dark ? '#0f1419' : '#f4f6f8');
     const btn = $('themeBtn');
     if (btn) btn.textContent = dark ? '☀' : '☾';
     try { localStorage.setItem('sc_theme', dark ? 'dark' : 'light'); } catch (e) {}
+    const meta = $('metaTheme');
+    if (meta) meta.setAttribute('content', getMetaBgColor());
   }
 
   function applyPalette(pal, persist = true) {
@@ -71,6 +74,8 @@
     if (persist) {
       try { localStorage.setItem('sc_palette', chosen); } catch (e) {}
     }
+    const meta = $('metaTheme');
+    if (meta) meta.setAttribute('content', getMetaBgColor());
   }
 
   function initCarousel() {
@@ -194,11 +199,15 @@
   }
 
   function stepMonth(delta) {
+    const prevActiveB = getBrigadeAt(state.sel.y, state.sel.m, state.sel.d);
     const next = addMonths(state.y, state.m, delta);
     state.y = next.y;
     state.m = next.m;
     const maxD = new Date(state.y, state.m + 1, 0).getDate();
     state.sel = { y: state.y, m: state.m, d: Math.min(state.sel.d, maxD) };
+    if (state.viewB !== 'all' && Number(state.viewB) === prevActiveB) {
+      state.viewB = getBrigadeAt(state.sel.y, state.sel.m, state.sel.d);
+    }
     renderAll();
   }
 
@@ -238,6 +247,8 @@
       const isSel = state.sel.y === y && state.sel.m === m && state.sel.d === d;
       const ds = dStr(y, m, d);
       const mk = marks[ds];
+      const trOnDay = getTransferOn(y, m, d);
+      const activeDayB = getBrigadeAt(y, m, d);
 
       const curUtc = Date.UTC(y, m, d);
       const inRange = rangeBounds && curUtc >= rangeBounds.min && curUtc <= rangeBounds.max;
@@ -301,7 +312,8 @@
         if (isRangeEdge) cell.classList.add('range-edge');
         if (isSel) cell.classList.add('sel');
         if (sh.cust && sh.mk && sh.mk.st === 'swap') cell.classList.add('swapped');
-        cell.title = hol ? `${hol} · ${sh.full}` : sh.full;
+        const trNote = trOnDay ? ` · Перевод → Бр.${trOnDay.b}` : '';
+        cell.title = (hol ? `${hol} · ${sh.full}` : sh.full) + trNote;
 
         const top = document.createElement('div');
         top.className = 'c-top';
@@ -316,7 +328,7 @@
           hs.className = 'c-hol';
           hs.textContent = '★';
           top.appendChild(hs);
-        } else if (bId === myB && mk && mk.note) {
+        } else if (bId === activeDayB && mk && mk.note) {
           const nd = document.createElement('span');
           nd.className = 'c-note-dot';
           top.appendChild(nd);
@@ -329,7 +341,12 @@
         code.textContent = sh.code;
         cell.appendChild(code);
 
-        if (sh.lbl) {
+        if (trOnDay && (bId === trOnDay.b || bId === getPrevBrigadeBefore(y, m, d))) {
+          const lbl = document.createElement('div');
+          lbl.className = 'c-lbl tr-tag';
+          lbl.textContent = `→ Бр.${trOnDay.b}`;
+          cell.appendChild(lbl);
+        } else if (sh.lbl) {
           const lbl = document.createElement('div');
           lbl.className = 'c-lbl';
           lbl.textContent = sh.lbl;
@@ -363,10 +380,15 @@
       return;
     }
 
+    const prevActiveB = getBrigadeAt(state.sel.y, state.sel.m, state.sel.d);
+    const nextActiveB = getBrigadeAt(y, m, d);
     state.sel = { y, m, d };
     if (y !== state.y || m !== state.m) {
       state.y = y;
       state.m = m;
+    }
+    if (state.viewB !== 'all' && Number(state.viewB) === prevActiveB && nextActiveB !== prevActiveB) {
+      state.viewB = nextActiveB;
     }
     renderAll();
   }
@@ -391,7 +413,8 @@
   }
 
   function renderTabs() {
-    $('myBBtn').textContent = `Моя: Бр. ${myB} ▾`;
+    const activeSelB = getBrigadeAt(state.sel.y, state.sel.m, state.sel.d);
+    $('myBBtn').textContent = `Моя: Бр. ${activeSelB} ▾`;
     document.querySelectorAll('#bTabs .tab').forEach((btn) => {
       const bVal = btn.dataset.b;
       btn.classList.toggle('active', String(state.viewB) === bVal);
@@ -412,17 +435,25 @@
   }
 
   function renderStats() {
-    const bId = state.viewB === 'all' ? myB : Number(state.viewB);
-    $('statsTitle').textContent = `Итоги за ${MONTHS_L[state.m]} (Бр. ${bId})`;
+    const activeSelB = getBrigadeAt(state.sel.y, state.sel.m, state.sel.d);
+    const isPersonalView = state.viewB === 'all' || Number(state.viewB) === activeSelB;
+    const bId = state.viewB === 'all' ? activeSelB : Number(state.viewB);
 
     const daysInM = new Date(state.y, state.m + 1, 0).getDate();
     let shifts = 0;
     let hours = 0;
     let night = 0;
     let off = 0;
+    const brigadesInMonth = new Set();
 
     for (let d = 1; d <= daysInM; d++) {
-      const sh = effShift(bId, state.y, state.m, d);
+      let sh;
+      if (isPersonalView) {
+        brigadesInMonth.add(getBrigadeAt(state.y, state.m, d));
+        sh = effShift('personal', state.y, state.m, d);
+      } else {
+        sh = effShift(bId, state.y, state.m, d);
+      }
       if (sh.h > 0) {
         shifts += 1;
         hours += sh.h;
@@ -430,6 +461,13 @@
       } else {
         off += 1;
       }
+    }
+
+    if (isPersonalView && brigadesInMonth.size > 1) {
+      const bList = Array.from(brigadesInMonth).join('→');
+      $('statsTitle').textContent = `Итоги за ${MONTHS_L[state.m]} (Бр. ${bList})`;
+    } else {
+      $('statsTitle').textContent = `Итоги за ${MONTHS_L[state.m]} (Бр. ${bId})`;
     }
 
     const norm = getMonthNorm35(state.y, state.m);
@@ -446,13 +484,14 @@
   function renderSwaps() {
     const card = $('swapCard');
     const list = $('swapList');
-    if (state.viewB === 'all' || Number(state.viewB) !== myB) {
+    const activeSelB = getBrigadeAt(state.sel.y, state.sel.m, state.sel.d);
+    if (state.viewB === 'all' || Number(state.viewB) !== activeSelB) {
       card.hidden = true;
       return;
     }
 
     const { y, m, d } = state.sel;
-    const cands = findSwaps(myB, y, m, d);
+    const cands = findSwaps(activeSelB, y, m, d);
     if (!cands.length) {
       card.hidden = true;
       return;
@@ -460,7 +499,7 @@
 
     card.hidden = false;
     list.innerHTML = '';
-    const mySh = effShift(myB, y, m, d);
+    const mySh = effShift('personal', y, m, d);
 
     cands.slice(0, 12).forEach((c) => {
       const item = document.createElement('div');
@@ -498,16 +537,23 @@
 
   function renderMarkPanel() {
     const card = $('markCard');
-    if (state.viewB === 'all' || Number(state.viewB) !== myB) {
+    const { y, m, d } = state.sel;
+    const activeSelB = getBrigadeAt(y, m, d);
+    const prevSelB = getPrevBrigadeBefore(y, m, d);
+    const trOnDay = getTransferOn(y, m, d);
+
+    const isAllowedTab = state.viewB !== 'all' &&
+      (Number(state.viewB) === activeSelB || (trOnDay && Number(state.viewB) === prevSelB));
+
+    if (!isAllowedTab) {
       card.hidden = true;
       return;
     }
     card.hidden = false;
 
-    const { y, m, d } = state.sel;
     const ds = dStr(y, m, d);
     const mk = marks[ds] || null;
-    const base = baseShift(myB, y, m, d);
+    const base = baseShift(activeSelB, y, m, d);
 
     $('markTitle').textContent = `Отметка на ${d} ${MONTHS_G[m]}`;
 
@@ -522,14 +568,34 @@
       pairBanner.hidden = true;
     }
 
+    const trWarnBanner = $('transferRestWarn');
+    if (trOnDay) {
+      const check = checkTransferRest(y, m, d, trOnDay.b);
+      if (!check.ok && check.restHours !== null) {
+        trWarnBanner.hidden = false;
+        const hFmt = Number.isInteger(check.restHours) ? String(check.restHours) : check.restHours.toFixed(1);
+        trWarnBanner.textContent = `Внимание: при переводе Бр. ${check.oldB} → Бр. ${check.newB} отдых на стыке смен составляет ${hFmt} ч (меньше 16 ч)!`;
+      } else {
+        trWarnBanner.hidden = true;
+      }
+    } else {
+      trWarnBanner.hidden = true;
+    }
+
     const isRangeMode = Boolean(state.rangeStart);
+    const trBtn = $('transferActBtn');
+    if (trBtn) {
+      trBtn.textContent = trOnDay ? `Перевод → Бр.${trOnDay.b}` : 'Перевод';
+      trBtn.classList.toggle('tr-active', Boolean(trOnDay));
+    }
+
     document.querySelectorAll('#markCard .act-btn').forEach((btn) => {
       const act = btn.dataset.act;
       let active = false;
       if (act === 'range') active = isRangeMode;
       else if (!isRangeMode) {
         if (state.activePanel === act) active = true;
-        else if (mk && mk.st === act) active = true;
+        else if (act !== 'transfer' && mk && mk.st === act) active = true;
       }
       btn.classList.toggle('active', active);
     });
@@ -537,10 +603,12 @@
     const partPanel = $('partPanel');
     const rangePanel = $('rangePanel');
     const swapPickPanel = $('swapPickPanel');
+    const transferPanel = $('transferPanel');
 
     partPanel.hidden = isRangeMode || state.activePanel !== 'part';
     rangePanel.hidden = !isRangeMode;
     swapPickPanel.hidden = isRangeMode || state.activePanel !== 'swap';
+    transferPanel.hidden = isRangeMode || state.activePanel !== 'transfer';
 
     if (!partPanel.hidden) {
       const inp = $('partInput');
@@ -566,8 +634,27 @@
         chip.classList.toggle('active', chip.dataset.sw === curSw);
       });
       const checkT = curSw || base.t;
-      const ok16 = checkT === 'off' ? true : hasRest16(myB, y, m, d, checkT);
+      const ok16 = checkT === 'off' ? true : hasRest16('personal', y, m, d, checkT);
       $('restWarn').hidden = ok16;
+    }
+
+    if (!transferPanel.hidden) {
+      const currentBefore = getPrevBrigadeBefore(y, m, d);
+      $('transferPanelLbl').textContent = trOnDay
+        ? `Действует перевод в Бр. ${trOnDay.b} с ${d} ${MONTHS_G[m]} (была Бр. ${currentBefore}):`
+        : `Перевести из Бр. ${currentBefore} в другую бригаду с ${d} ${MONTHS_G[m]}:`;
+
+      document.querySelectorAll('#transferGrid .chip-btn').forEach((chip) => {
+        const tb = Number(chip.dataset.tb);
+        chip.classList.toggle('active', Boolean(trOnDay && trOnDay.b === tb));
+        chip.disabled = !trOnDay && tb === currentBefore;
+      });
+
+      const cancelTrBtn = $('cancelTransferBtn');
+      cancelTrBtn.hidden = !trOnDay;
+      if (trOnDay) {
+        cancelTrBtn.textContent = `Отменить перевод (→ Бр. ${trOnDay.b})`;
+      }
     }
 
     const noteInp = $('noteInp');
@@ -578,6 +665,8 @@
 
   function renderRoster() {
     const { y, m, d } = state.sel;
+    const activeSelB = getBrigadeAt(y, m, d);
+    const trOnDay = getTransferOn(y, m, d);
     $('rosterTitle').textContent = `Расстановка на ${d} ${MONTHS_G[m]}`;
     const list = $('rosterList');
     list.innerHTML = '';
@@ -586,9 +675,9 @@
       const sh = effShift(b, y, m, d);
       const item = document.createElement('div');
       item.className = `roster-item ${sh.t}`;
-      const meTag = b === myB ? ' (Моя)' : '';
+      const meTag = b === activeSelB ? (trOnDay ? ` (Моя · перевод с ${fmtShort(y, m, d)})` : ' (Моя)') : '';
       const ds = dStr(y, m, d);
-      const noteTxt = (b === myB && marks[ds] && marks[ds].note) ? ` — ${marks[ds].note}` : '';
+      const noteTxt = (b === activeSelB && marks[ds] && marks[ds].note) ? ` — ${marks[ds].note}` : '';
       item.textContent = `Бр. ${b}${meTag}: ${sh.full}${noteTxt}`;
       list.appendChild(item);
     }
@@ -672,10 +761,14 @@
       if (state.ymYear === state.y && idx === state.m) btn.classList.add('active');
       btn.textContent = name.slice(0, 3);
       btn.addEventListener('click', () => {
+        const prevActiveB = getBrigadeAt(state.sel.y, state.sel.m, state.sel.d);
         state.y = state.ymYear;
         state.m = idx;
         const maxD = new Date(state.y, state.m + 1, 0).getDate();
         state.sel = { y: state.y, m: state.m, d: Math.min(state.sel.d, maxD) };
+        if (state.viewB !== 'all' && Number(state.viewB) === prevActiveB) {
+          state.viewB = getBrigadeAt(state.sel.y, state.sel.m, state.sel.d);
+        }
         $('ymModal').hidden = true;
         renderAll();
       });
@@ -684,10 +777,20 @@
   }
 
   function openMbModal(isFirstRun) {
-    $('mbTitle').textContent = isFirstRun ? 'Добро пожаловать! Выберите вашу бригаду' : 'Выберите вашу бригаду';
+    $('mbTitle').textContent = isFirstRun ? 'Добро пожаловать! Выберите вашу бригаду' : 'Настройки и бригада';
     $('mbClose').hidden = Boolean(isFirstRun);
+    const msgEl = $('backupMsg');
+    if (msgEl) msgEl.hidden = true;
     renderTabs();
     $('mbModal').hidden = false;
+  }
+
+  function showBackupMsg(text, isError) {
+    const msgEl = $('backupMsg');
+    if (!msgEl) return;
+    msgEl.textContent = text;
+    msgEl.classList.toggle('err', Boolean(isError));
+    msgEl.hidden = false;
   }
 
   function isStandaloneMode() {
@@ -711,6 +814,7 @@
       state.y = t.getFullYear();
       state.m = t.getMonth();
       state.sel = { y: state.y, m: state.m, d: t.getDate() };
+      state.viewB = getBrigadeAt(state.y, state.m, state.sel.d);
       state.rangeStart = null;
       state.activePanel = null;
       renderAll();
@@ -734,10 +838,11 @@
     document.querySelectorAll('#mbGrid .mb-opt').forEach((btn) => {
       btn.addEventListener('click', () => {
         const picked = Number(btn.dataset.mb);
-        const prevMyB = myB;
+        const prevActiveB = getBrigadeAt(state.sel.y, state.sel.m, state.sel.d);
         setMyBrigade(picked);
-        if (state.viewB === prevMyB || state.viewB !== 'all') {
-          state.viewB = picked;
+        const newActiveB = getBrigadeAt(state.sel.y, state.sel.m, state.sel.d);
+        if (state.viewB === prevActiveB || state.viewB !== 'all') {
+          state.viewB = newActiveB;
         }
         try { localStorage.setItem('sc_b_chosen', '1'); } catch (e) {}
         $('mbModal').hidden = true;
@@ -751,6 +856,60 @@
       btn.addEventListener('click', () => {
         applyPalette(btn.dataset.pal, true);
       });
+    });
+
+    $('exportJsonBtn').addEventListener('click', () => {
+      try {
+        const data = exportBackupData();
+        const jsonStr = JSON.stringify(data, null, 2);
+        const blob = new Blob([jsonStr], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const t = new Date();
+        const fname = `grafic-5b-backup-${t.getFullYear()}-${pad2(t.getMonth() + 1)}-${pad2(t.getDate())}.json`;
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = fname;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1500);
+        showBackupMsg('Резервная копия успешно сохранена в файл.', false);
+      } catch (err) {
+        showBackupMsg('Не удалось создать резервную копию.', true);
+      }
+    });
+
+    $('importJsonBtn').addEventListener('click', () => {
+      const inp = $('importJsonInput');
+      if (inp) {
+        inp.value = '';
+        inp.click();
+      }
+    });
+
+    $('importJsonInput').addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(String(reader.result || ''));
+          const restored = importBackupData(parsed);
+          if (restored.theme) applyTheme(restored.theme === 'dark');
+          if (restored.palette) applyPalette(restored.palette, true);
+          state.viewB = getBrigadeAt(state.sel.y, state.sel.m, state.sel.d);
+          state.activePanel = null;
+          state.rangeStart = null;
+          renderAll();
+          showBackupMsg('Данные успешно восстановлены из файла.', false);
+        } catch (err) {
+          showBackupMsg(err && err.message ? err.message : 'Ошибка чтения JSON-файла.', true);
+        }
+      };
+      reader.onerror = () => {
+        showBackupMsg('Не удалось прочитать выбранный файл.', true);
+      };
+      reader.readAsText(file);
     });
 
     document.querySelectorAll('#bTabs .tab').forEach((btn) => {
@@ -787,6 +946,29 @@
           setTimeout(() => $('partInput').focus(), 30);
         }
       });
+    });
+
+    document.querySelectorAll('#transferGrid .chip-btn').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        const targetB = Number(chip.dataset.tb);
+        const { y, m, d } = state.sel;
+        const prevB = getPrevBrigadeBefore(y, m, d);
+        if (targetB === prevB) {
+          removeTransfer(y, m, d);
+        } else {
+          setTransfer(y, m, d, targetB);
+        }
+        state.viewB = getBrigadeAt(y, m, d);
+        renderAll();
+      });
+    });
+
+    $('cancelTransferBtn').addEventListener('click', () => {
+      const { y, m, d } = state.sel;
+      removeTransfer(y, m, d);
+      state.viewB = getBrigadeAt(y, m, d);
+      state.activePanel = null;
+      renderAll();
     });
 
     $('rangeCancelBtn').addEventListener('click', () => {

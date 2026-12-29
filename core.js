@@ -28,11 +28,92 @@ function pad2(n) { return n < 10 ? '0' + n : '' + n; }
 function dStr(y, m, d) { return `${y}-${pad2(m + 1)}-${pad2(d)}`; }
 function fmtShort(y, m, d) { return `${pad2(d)}.${pad2(m + 1)}`; }
 
+function parseDStr(ds) {
+  const parts = String(ds || '').split('-');
+  if (parts.length !== 3) return null;
+  const y = parseInt(parts[0], 10);
+  const m = parseInt(parts[1], 10) - 1;
+  const d = parseInt(parts[2], 10);
+  if (isNaN(y) || isNaN(m) || isNaN(d)) return null;
+  return { y, m, d };
+}
+
 let myB = 2;
 try {
   const sb = parseInt(localStorage.getItem('sc_my_b') || localStorage.getItem('sc_b') || '2', 10);
   if (sb >= 1 && sb <= 5) myB = sb;
 } catch (e) {}
+
+let transfers = [];
+try {
+  const rawTr = JSON.parse(localStorage.getItem('sc_transfers_v6') || '[]');
+  if (Array.isArray(rawTr)) {
+    transfers = rawTr
+      .filter((t) => t && typeof t.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(t.date) && Number(t.b) >= 1 && Number(t.b) <= 5)
+      .map((t) => ({ date: t.date, b: Number(t.b) }))
+      .sort((a, b) => a.date.localeCompare(b.date));
+  }
+} catch (e) {}
+
+function saveTransfers() {
+  transfers.sort((a, b) => a.date.localeCompare(b.date));
+  try { localStorage.setItem('sc_transfers_v6', JSON.stringify(transfers)); } catch (e) {}
+}
+
+function getBrigadeAt(y, m, d) {
+  const ds = dStr(y, m, d);
+  let cur = myB;
+  for (let i = 0; i < transfers.length; i++) {
+    if (transfers[i].date <= ds) {
+      cur = transfers[i].b;
+    } else {
+      break;
+    }
+  }
+  return cur;
+}
+
+function getTransferOn(y, m, d) {
+  const ds = dStr(y, m, d);
+  return transfers.find((t) => t.date === ds) || null;
+}
+
+function getPrevBrigadeBefore(y, m, d) {
+  const ds = dStr(y, m, d);
+  let cur = myB;
+  for (let i = 0; i < transfers.length; i++) {
+    if (transfers[i].date < ds) {
+      cur = transfers[i].b;
+    } else {
+      break;
+    }
+  }
+  return cur;
+}
+
+function setTransfer(y, m, d, targetB) {
+  const bNum = Number(targetB);
+  if (!(bNum >= 1 && bNum <= 5)) return;
+  const ds = dStr(y, m, d);
+  const idx = transfers.findIndex((t) => t.date === ds);
+  if (idx >= 0) {
+    transfers[idx].b = bNum;
+  } else {
+    transfers.push({ date: ds, b: bNum });
+  }
+  saveTransfers();
+}
+
+function removeTransfer(y, m, d) {
+  const ds = dStr(y, m, d);
+  const prevLen = transfers.length;
+  transfers = transfers.filter((t) => t.date !== ds);
+  if (transfers.length !== prevLen) {
+    saveTransfers();
+    return true;
+  }
+  return false;
+}
 
 let marks = {};
 try {
@@ -43,7 +124,7 @@ try {
   const old = JSON.parse(localStorage.getItem('sc_marks') || '{}');
   if (old && typeof old === 'object') {
     let changed = false;
-    Object.keys(old).forEach(k => {
+    Object.keys(old).forEach((k) => {
       const parts = k.split(':');
       if (parts.length === 2) {
         const bId = parseInt(parts[0], 10);
@@ -73,9 +154,9 @@ function baseShift(b, y, m, d) {
   return CYCLE[idx];
 }
 
-function effShift(b, y, m, d) {
+function effShiftForBrigade(b, y, m, d, applyPersonalMarks) {
   const base = baseShift(b, y, m, d);
-  const mk = (b === myB) ? marks[dStr(y, m, d)] : null;
+  const mk = applyPersonalMarks ? marks[dStr(y, m, d)] : null;
   if (!mk) return {...base, cust: false, mk: null};
   if (mk.st === 'vac') return {t: 'vac', code: 'Отп', lbl: 'Отпуск', full: 'Отпуск', h: 0, nh: 0, cust: true, mk};
   if (mk.st === 'sick') return {t: 'sick', code: 'Бол', lbl: 'Больничн.', full: 'Больничный', h: 0, nh: 0, cust: true, mk};
@@ -101,6 +182,16 @@ function effShift(b, y, m, d) {
     return {...sw, lbl, cust: true, mk};
   }
   return {...base, cust: false, mk};
+}
+
+function effShift(b, y, m, d) {
+  if (b === 'personal') {
+    const activeB = getBrigadeAt(y, m, d);
+    return effShiftForBrigade(activeB, y, m, d, true);
+  }
+  const activeToday = getBrigadeAt(y, m, d);
+  const isMyActiveDay = Number(b) === activeToday;
+  return effShiftForBrigade(Number(b), y, m, d, isMyActiveDay);
 }
 
 function getHoliday(y, m, d) {
@@ -186,6 +277,7 @@ function hasRest16(b, y, m, d, candT, overrideDateStr, overrideT) {
   const getS = (dt) => {
     const yy = dt.getUTCFullYear(), mm = dt.getUTCMonth(), dd = dt.getUTCDate();
     if (overrideDateStr && dStr(yy, mm, dd) === overrideDateStr) return overrideT;
+    if (b === 'personal') return effShift('personal', yy, mm, dd).t;
     return effShift(b, yy, mm, dd).t;
   };
   const prevD = new Date(Date.UTC(y, m, d - 1));
@@ -197,13 +289,64 @@ function hasRest16(b, y, m, d, candT, overrideDateStr, overrideT) {
   return true;
 }
 
+function checkTransferRest(y, m, d, newB) {
+  const startUtc = Date.UTC(y, m, d);
+  const oldB = getPrevBrigadeBefore(y, m, d);
+
+  let prevEnd = null;
+  let prevInfo = null;
+  for (let i = 1; i <= 10; i++) {
+    const dt = new Date(startUtc - i * 86400000);
+    const yy = dt.getUTCFullYear(), mm = dt.getUTCMonth(), dd = dt.getUTCDate();
+    const bOnDay = getBrigadeAt(yy, mm, dd);
+    const sh = effShiftForBrigade(bOnDay, yy, mm, dd, true);
+    const rng = shiftRange(yy, mm, dd, sh.t);
+    if (rng && sh.h > 0) {
+      prevEnd = rng[1];
+      prevInfo = { y: yy, m: mm, d: dd, b: bOnDay, code: sh.code };
+      break;
+    }
+  }
+
+  let nextStart = null;
+  let nextInfo = null;
+  for (let i = 0; i <= 10; i++) {
+    const dt = new Date(startUtc + i * 86400000);
+    const yy = dt.getUTCFullYear(), mm = dt.getUTCMonth(), dd = dt.getUTCDate();
+    const sh = effShiftForBrigade(Number(newB), yy, mm, dd, true);
+    const rng = shiftRange(yy, mm, dd, sh.t);
+    if (rng && sh.h > 0) {
+      nextStart = rng[0];
+      nextInfo = { y: yy, m: mm, d: dd, b: Number(newB), code: sh.code };
+      break;
+    }
+  }
+
+  if (prevEnd === null || nextStart === null) {
+    return { ok: true, restHours: null, oldB, newB: Number(newB) };
+  }
+
+  const restHours = Math.round(((nextStart - prevEnd) / 3600000) * 10) / 10;
+  return {
+    ok: restHours >= 16,
+    restHours,
+    oldB,
+    newB: Number(newB),
+    prevInfo,
+    nextInfo
+  };
+}
+
 function findSwaps(b, y, m, d) {
   const now = new Date();
   const todayUtc = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
   const targetUtc = Date.UTC(y, m, d);
   if (targetUtc < todayUtc) return [];
 
-  const myS = effShift(b, y, m, d);
+  const activeB = getBrigadeAt(y, m, d);
+  if (Number(b) !== activeB) return [];
+
+  const myS = effShift('personal', y, m, d);
   if (myS.h === 0 || (myS.mk && (myS.mk.pair || myS.mk.st === 'part'))) return [];
   const res = [];
   const daysInM = new Date(y, m + 1, 0).getDate();
@@ -213,16 +356,18 @@ function findSwaps(b, y, m, d) {
     if (od === d) continue;
     const odUtc = Date.UTC(y, m, od);
     if (odUtc < todayUtc) continue;
-    if (effShift(b, y, m, od).h !== 0) continue;
+    const activeOdB = getBrigadeAt(y, m, od);
+    if (activeOdB !== activeB) continue;
+    if (effShift('personal', y, m, od).h !== 0) continue;
     const odStr = dStr(y, m, od);
 
     for (let ob = 1; ob <= 5; ob++) {
-      if (ob === b) continue;
+      if (ob === activeB) continue;
       if (baseShift(ob, y, m, d).h !== 0) continue;
       const oS = baseShift(ob, y, m, od);
       if (oS.h === 0) continue;
 
-      const myOk = hasRest16(b, y, m, od, oS.t, targetStr, 'off');
+      const myOk = hasRest16('personal', y, m, od, oS.t, targetStr, 'off');
       const colOk = hasRest16(ob, y, m, d, myS.t, odStr, 'off');
       if (myOk && colOk) {
         res.push({ob, od, oShift: oS, dist: Math.abs(od - d)});
@@ -258,4 +403,62 @@ function applyPair(y, m, d, ob, od) {
   marks[k2] = {st: 'swap', sw: oShift.t, pair: {b: ob, y, m, d}};
   if (n2) marks[k2].note = n2;
   saveMarks();
+}
+
+function exportBackupData() {
+  let theme = 'light';
+  let palette = 'default';
+  try {
+    theme = localStorage.getItem('sc_theme') || 'light';
+    palette = localStorage.getItem('sc_palette') || 'default';
+  } catch (e) {}
+
+  return {
+    app: 'grafic-5b',
+    version: '6.0',
+    exportedAt: new Date().toISOString(),
+    myB,
+    theme,
+    palette,
+    transfers,
+    marks
+  };
+}
+
+function importBackupData(rawObj) {
+  if (!rawObj || typeof rawObj !== 'object' || Array.isArray(rawObj)) {
+    throw new Error('Неверный формат файла резервной копии.');
+  }
+  if (rawObj.app && rawObj.app !== 'grafic-5b') {
+    throw new Error('Этот файл создан другим приложением.');
+  }
+
+  const newB = Number(rawObj.myB);
+  if (newB >= 1 && newB <= 5) {
+    setMyBrigade(newB);
+    try { localStorage.setItem('sc_b_chosen', '1'); } catch (e) {}
+  }
+
+  if (Array.isArray(rawObj.transfers)) {
+    transfers = rawObj.transfers
+      .filter((t) => t && typeof t.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(t.date) && Number(t.b) >= 1 && Number(t.b) <= 5)
+      .map((t) => ({ date: t.date, b: Number(t.b) }));
+    saveTransfers();
+  }
+
+  if (rawObj.marks && typeof rawObj.marks === 'object' && !Array.isArray(rawObj.marks)) {
+    const cleanMarks = {};
+    Object.keys(rawObj.marks).forEach((k) => {
+      if (/^\d{4}-\d{2}-\d{2}$/.test(k) && rawObj.marks[k] && typeof rawObj.marks[k] === 'object') {
+        cleanMarks[k] = rawObj.marks[k];
+      }
+    });
+    marks = cleanMarks;
+    saveMarks();
+  }
+
+  return {
+    theme: rawObj.theme === 'dark' ? 'dark' : (rawObj.theme === 'light' ? 'light' : null),
+    palette: typeof rawObj.palette === 'string' ? rawObj.palette : null
+  };
 }
